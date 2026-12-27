@@ -112,6 +112,24 @@ def test_serialize_allows_bytesio_body_and_round_trips():
     assert requests[0].body.read() == b"payload"
 
 
+@pytest.mark.parametrize(
+    "body",
+    [BytesIO(b"payload"), iter([b"pay", b"load"])],
+    ids=["file", "iterator"],
+)
+def test_serialize_json_file_and_iterator_bodies_round_trip(body):
+    request = Request(method="POST", uri="http://localhost/", body=body, headers={})
+    cassette = serialize({"requests": [request], "responses": [{}]}, jsonserializer)
+    (requests, _) = deserialize(cassette, jsonserializer)
+    assert requests[0].body == b"payload"
+
+
+def test_serialize_json_binary_file_body():
+    request = Request(method="POST", uri="http://localhost/", body=BytesIO(b"\x8c"), headers={})
+    with pytest.raises(TypeError, match="contain binary data"):
+        serialize({"requests": [request], "responses": [{}]}, jsonserializer)
+
+
 def test_with_custom_tags_round_trips_custom_object():
     # A serializer built with with_custom_tags() can both save and load a
     # cassette containing the custom object, symmetrically.
