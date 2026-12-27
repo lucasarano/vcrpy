@@ -358,6 +358,15 @@ class VCRConnection:
             # TODO(@IvanMalison): Refactor to allow normal import.
             from vcr.patch import reset_connections
 
+            request_args, request_kwargs = self._vcr_request_args, self._vcr_request_kwargs
+            if filtered_request:
+                # Options like urllib3's decode_content, which requests sets to False, would change
+                # the response body recorded below. encode_chunked only makes http.client encode a body
+                # sent with a Transfer-Encoding: chunked header, as urllib.request does for files and
+                # iterators.
+                request_args = ()
+                request_kwargs = {k: v for k, v in request_kwargs.items() if k == "encode_chunked"}
+
             with reset_connections():
                 if self.__dict__.get("_deferred_connect"):
                     connect_args, connect_kwargs = self._deferred_connect
@@ -368,8 +377,8 @@ class VCRConnection:
                     self._url(self._vcr_request.uri),
                     self._vcr_request.body_bytes,
                     self._vcr_request.headers,
-                    *(self._vcr_request_args if not filtered_request else ()),
-                    **(self._vcr_request_kwargs if not filtered_request else {}),
+                    *request_args,
+                    **request_kwargs,
                 )
 
             # get the response
