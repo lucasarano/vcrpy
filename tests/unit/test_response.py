@@ -106,6 +106,16 @@ def test_partial_read_does_not_return_connection(consume):
     assert pool.put_back == []
 
 
+def test_read_accepts_keyword_arguments():
+    # http.client and urllib3 both call read()'s size argument amt, and
+    # urllib3 2 also takes decode_content and cache_content.
+    response, pool, connection = _response_with_pool()
+    assert response.read(amt=8) == b"recorded"
+    assert response.read(1, decode_content=True, cache_content=True) == b" "
+    assert response.read(amt=None, decode_content=False) == b"body"
+    assert pool.put_back == [connection]
+
+
 def test_close_after_full_read_returns_connection_once():
     # release_conn() is idempotent: reading the body to the end and then
     # closing must not put the connection back twice.

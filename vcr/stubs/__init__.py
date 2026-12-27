@@ -127,8 +127,10 @@ class VCRHTTPResponse(HTTPResponse):
             # urllib3 returns the connection to its pool once the body is read (#949).
             self.release_conn()
 
-    def read(self, *args, decode_content=None, **kwargs):
-        data = self._content.read(*args, **kwargs)
+    def read(self, amt=None, decode_content=None, cache_content=False):
+        # urllib3's arguments; http.client's read() has amt too. data always
+        # returns the whole body, so there is nothing to cache.
+        data = self._content.read(amt)
         self._release_if_consumed()
         return data
 

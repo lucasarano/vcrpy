@@ -78,6 +78,23 @@ def test_body(tmpdir, httpbin_both, verify_pool_mgr):
         assert content == verify_pool_mgr.request("GET", url).data
 
 
+def test_read_with_keyword_arguments(tmpdir, httpbin_both, verify_pool_mgr):
+    url = httpbin_both.url + "/bytes/1024"
+    path = str(tmpdir.join("read_keywords.yaml"))
+
+    def read():
+        response = verify_pool_mgr.request("GET", url, preload_content=False)
+        return response.read(amt=1000) + response.read(amt=None, decode_content=True, cache_content=True)
+
+    with vcr.use_cassette(path):
+        content = read()
+    assert len(content) == 1024
+
+    with vcr.use_cassette(path) as cassette:
+        assert read() == content
+        assert cassette.play_count == 1
+
+
 def test_auth(tmpdir, httpbin_both, verify_pool_mgr):
     """Ensure that we can handle basic auth"""
     auth = ("user", "passwd")
