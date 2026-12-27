@@ -128,6 +128,8 @@ class CassetteContextDecorator:
 
         if iscoroutinefunction(function):
             return handle_coroutine(vcr=self, fn=handle_function)
+        if inspect.isasyncgenfunction(function):
+            return self._handle_async_generator(fn=handle_function)
         if inspect.isgeneratorfunction(function):
             return self._handle_generator(fn=handle_function)
 
@@ -139,6 +141,25 @@ class CassetteContextDecorator:
         """
         with self as cassette:
             return (yield from fn(cassette))
+
+    async def _handle_async_generator(self, fn):
+        """Like _handle_generator for async generators, which can't use ``yield from``."""
+        with self as cassette:
+            generator = fn(cassette)
+            try:
+                item = await anext(generator)
+                while True:
+                    try:
+                        sent = yield item
+                    except GeneratorExit:
+                        await generator.aclose()
+                        raise
+                    except BaseException as error:
+                        item = await generator.athrow(error)
+                    else:
+                        item = await generator.asend(sent)
+            except StopAsyncIteration:
+                pass
 
     def _handle_function(self, fn):
         with self as cassette:

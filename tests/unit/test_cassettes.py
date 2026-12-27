@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import copy
 import functools
@@ -439,6 +440,36 @@ def test_use_as_decorator_on_generator():
         yield 2
 
     assert list(test_function()) == [1, 2]
+
+
+def test_use_as_decorator_on_async_generator():
+    original_http_connection = httplib.HTTPConnection
+    events = []
+
+    @Cassette.use(inject=True)
+    async def test_function(cassette):
+        try:
+            assert httplib.HTTPConnection.cassette is cassette
+            value = yield 1
+            assert value == "sent"
+            try:
+                yield 2
+            except ValueError:
+                events.append("thrown")
+            yield 3
+        finally:
+            events.append(httplib.HTTPConnection.cassette is cassette)
+
+    async def consume():
+        generator = test_function()
+        assert await anext(generator) == 1
+        assert await generator.asend("sent") == 2
+        assert await generator.athrow(ValueError()) == 3
+        await generator.aclose()
+
+    asyncio.run(consume())
+    assert events == ["thrown", True]
+    assert httplib.HTTPConnection is original_http_connection
 
 
 @mock.patch("vcr.cassette.get_matchers_results")
