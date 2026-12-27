@@ -3,6 +3,9 @@ Changelog
 
 All help in providing PRs to close out bug issues is appreciated. Even if that is providing a repo that fully replicates issues. We have very generous contributors that have added these to bug issues which meant another contributor picked up the bug and closed it out.
 
+-  Unreleased
+    - Fix httplib2 ignoring ``proxy_info``, ``tls_minimum_version``, ``tls_maximum_version`` and ``key_password`` inside a cassette. Requests being recorded went straight to the server instead of through the proxy, including one set with ``http_proxy`` or ``https_proxy``. A client key with a pass phrase made OpenSSL ask for it on the terminal, or fail without one, even when the response was played back
+
 -  10.0.0
     - **Breaking:** The default matchers now distinguish ``/items?x=`` from ``/items`` and ``/items;v=1`` from ``/items;v=2``. Query filtering also keeps blank values. If a cassette relied on either false match, record the missing request (#1036, #1141) - thanks @liuyaohui666 and @hemreduru
     - **Breaking:** When matching on ``body``, keep blank form fields. An empty field no longer matches an omitted field or a different number of repeated values (#1105) - thanks @anticipate218

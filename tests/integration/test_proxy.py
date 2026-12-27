@@ -6,6 +6,7 @@ import select
 import socket
 import socketserver
 import threading
+from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
 import pytest
@@ -193,4 +194,31 @@ def test_use_socks_proxy(tmpdir, httpbin, httpbin_secure, socks_proxy, scheme):
 
     with requests.Session() as session:
         assert session.get(url, proxies=proxies, verify=verify).status_code == 200
+    assert Socks5Proxy.connections == connections + 1
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_httplib2_proxy_info(tmpdir, httpbin, httpbin_secure, socks_proxy, scheme):
+    # The httplib2 stubs didn't pass proxy_info on, so recording skipped the proxy.
+    httplib2 = pytest.importorskip("httplib2")
+    socks = pytest.importorskip("socks")
+    url = (httpbin if scheme == "http" else httpbin_secure).url + "/get"
+    proxy = urlsplit(socks_proxy)
+    proxy_info = httplib2.ProxyInfo(socks.PROXY_TYPE_SOCKS5, proxy.hostname, proxy.port)
+    path = str(tmpdir.join("httplib2_socks.yaml"))
+
+    def get():
+        client = httplib2.Http(proxy_info=proxy_info, ca_certs=pytest_httpbin.certs.where())
+        return client.request(url)
+
+    connections = Socks5Proxy.connections
+    with vcr.use_cassette(path):
+        response, recorded = get()
+    assert response.status == 200
+    assert Socks5Proxy.connections == connections + 1
+
+    with vcr.use_cassette(path, record_mode="none") as cassette:
+        _, played = get()
+    assert cassette.play_count == 1
+    assert played == recorded
     assert Socks5Proxy.connections == connections + 1
